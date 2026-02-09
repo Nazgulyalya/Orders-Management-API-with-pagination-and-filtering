@@ -5,10 +5,15 @@ Comprehensive pytest test suite with **60+ test cases** covering all CRUD operat
 
 ## Test Infrastructure
 
-### Fixtures
-- **test_db**: Creates in-memory SQLite database for isolated testing
-- **client**: FastAPI TestClient with test database override
-- **sample_orders**: Pre-populated with 8 sample orders for testing
+### Fixtures (in `conftest.py`)
+- **test_db** (scope="function"): Creates fresh in-memory SQLite database with StaticPool, creates all tables via Base.metadata.create_all(), drops tables after test
+- **client** (scope="function"): FastAPI TestClient with get_db dependency override pointing to test_db
+- **sample_order_data** (scope="function"): Single order fixture with test data
+- **cleanup** (scope="session", autouse=True): Auto-running cleanup fixture that forces garbage collection and removes persistent DB files on Windows
+
+### Test Files
+- **conftest.py**: Pytest configuration and shared fixtures
+- **test_orders.py**: Test classes and test-specific fixtures (sample_orders)
 
 ## Test Classes & Coverage
 
@@ -163,18 +168,29 @@ Comprehensive pytest test suite with **60+ test cases** covering all CRUD operat
 
 ## Running the Tests
 
+**Fixture Architecture:**
+- Shared fixtures are in `tests/conftest.py` for reuse across all tests
+- Test-specific fixtures (`sample_orders`) are in `tests/test_orders.py`
+- Each test gets a fresh in-memory database (scope="function")
+- Session-scoped `cleanup` fixture auto-runs after all tests to handle Windows file cleanup
+
+**Commands:**
+
 ```bash
 # Run all tests with verbose output
-pytest tests/test_orders.py -v
+pytest tests/ -v
 
-# Run with coverage report
-pytest tests/test_orders.py --cov=src --cov-report=html
+# Run all tests with coverage report
+pytest tests/ --cov=src --cov-report=html
 
 # Run specific test class
 pytest tests/test_orders.py::TestCreateOrder -v
 
 # Run with detailed failure info
 pytest tests/test_orders.py -v --tb=long
+
+# Run with keyword filter
+pytest tests/ -k "test_create" -v
 ```
 
 ## Expected Coverage
@@ -188,8 +204,9 @@ Based on test assertions and endpoint coverage:
 **Expected Total Coverage**: 85-90%
 
 ## Test Statistics
-- **Total Test Cases**: 60
-- **Test Classes**: 7
-- **Fixtures**: 3
+- **Total Test Cases**: 60+
+- **Test Classes**: 7 (TestCreateOrder, TestGetOrders, TestGetOrderById, TestUpdateOrder, TestDeleteOrder, TestHealthCheck, TestIntegration)
+- **Fixtures**: 5 (test_db, client, sample_order_data, sample_orders, cleanup)
+- **Test Files**: 2 (conftest.py for fixtures, test_orders.py for tests)
 - **Lines of Test Code**: 800+
 - **Assertions**: 150+

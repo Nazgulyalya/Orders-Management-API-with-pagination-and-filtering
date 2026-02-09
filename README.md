@@ -29,7 +29,9 @@ Lightweight REST API for creating and managing orders built with FastAPI and SQL
 	- `schemas.py` - Pydantic request/response schemas
 	- `database.py` - Engine, session and `get_db` dependency
 	- `seed.py` - Helper script to seed sample data
-- **tests/**: pytest test suite (`test_orders.py`)
+- **tests/**: pytest test suite
+  - `conftest.py` - Pytest configuration and shared fixtures (test_db, client, sample_order_data, cleanup)
+  - `test_orders.py` - Test classes and test-specific fixtures (sample_orders)
 - `requirements.txt` - Python dependencies
 - `README.md` - Project documentation
 
@@ -96,6 +98,12 @@ uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
 - **Health Check**: `GET /health` returns `{ "status": "healthy" }`.
 
 **Testing**
+
+Tests use in-memory SQLite database with proper isolation via `conftest.py` fixtures:
+- Each test gets a fresh database via the `test_db` fixture
+- **conftest.py** provides: `test_db`, `client`, `sample_order_data`, and `cleanup` (session-scoped auto-cleanup)
+- **test_orders.py** contains test classes and the `sample_orders` fixture for multi-order tests
+
 1. Run tests locally:
 
 ```bash
@@ -106,10 +114,14 @@ pytest -v
 
 ```bash
 pytest --cov=src --cov-report=html
-# open htmlcov/index.html in browser
+# Open htmlcov/index.html in browser
 ```
 
-Notes: Tests use an in-memory SQLite database and override the `get_db` dependency. If you see SQLAlchemy compatibility errors on Python 3.14, create a virtualenv with Python 3.11/3.12 or pin SQLAlchemy to a compatible version.
+3. Run specific test class:
+
+```bash
+pytest tests/test_orders.py::TestCreateOrder -v
+```
 
 **Seeding Script Example**
 See `seed.py` for how sample orders are generated (uses Faker for names/products). To run programmatically:
