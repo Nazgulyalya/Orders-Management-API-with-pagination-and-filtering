@@ -257,191 +257,16 @@ class TestCreateOrder:
 
 
 class TestGetOrders:
-    """Tests for GET /orders endpoint (list with pagination and filters)"""
+    """Tests for GET /orders endpoint (basic list)"""
 
-    def test_get_orders_default_pagination(self, client, sample_orders):
-        """Test getting orders with default pagination"""
+    def test_get_orders_returns_list(self, client, sample_orders):
+        """Test getting all orders returns a list"""
         response = client.get("/orders")
         
         assert response.status_code == 200
         data = response.json()
-        assert "items" in data
-        assert "total" in data
-        assert "page" in data
-        assert "limit" in data
-        assert data["page"] == 1
-        assert data["limit"] == 10
-        assert data["total"] == len(sample_orders)
-        assert len(data["items"]) == len(sample_orders)
-
-    def test_get_orders_custom_page(self, client, sample_orders):
-        """Test pagination with custom page"""
-        response = client.get("/orders?page=1&limit=3")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert len(data["items"]) == 3
-        assert data["page"] == 1
-        assert data["limit"] == 3
-
-    def test_get_orders_second_page(self, client, sample_orders):
-        """Test getting second page of results"""
-        response = client.get("/orders?page=2&limit=3")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert len(data["items"]) == 3
-        assert data["page"] == 2
-
-    def test_get_orders_last_page_partial(self, client, sample_orders):
-        """Test last page with fewer items"""
-        response = client.get("/orders?page=3&limit=3")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert len(data["items"]) == 2  # 8 items total, 3 per page = last page has 2
-        assert data["page"] == 3
-
-    def test_get_orders_page_beyond_range(self, client, sample_orders):
-        """Test pagination beyond available data"""
-        response = client.get("/orders?page=100&limit=10")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert len(data["items"]) == 0
-        assert data["page"] == 100
-
-    def test_get_orders_invalid_page(self, client):
-        """Test validation error for invalid page number"""
-        response = client.get("/orders?page=0")
-        assert response.status_code == 422
-
-    def test_get_orders_invalid_limit(self, client):
-        """Test validation error for invalid limit"""
-        response = client.get("/orders?limit=0")
-        assert response.status_code == 422
-
-    def test_get_orders_limit_exceeds_max(self, client):
-        """Test validation error for limit exceeding max"""
-        response = client.get("/orders?limit=101")
-        assert response.status_code == 422
-
-    def test_get_orders_filter_by_status_pending(self, client, sample_orders):
-        """Test filtering by status"""
-        response = client.get("/orders?status=pending")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert all(order["status"] == "pending" for order in data["items"])
-        assert data["total"] == 2  # Bob and Frank have pending status
-
-    def test_get_orders_filter_by_status_completed(self, client, sample_orders):
-        """Test filtering by completed status"""
-        response = client.get("/orders?status=completed")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert all(order["status"] == "completed" for order in data["items"])
-        assert data["total"] == 3
-
-    def test_get_orders_filter_by_status_processing(self, client, sample_orders):
-        """Test filtering by processing status"""
-        response = client.get("/orders?status=processing")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert all(order["status"] == "processing" for order in data["items"])
-        assert data["total"] == 2
-
-    def test_get_orders_filter_by_status_cancelled(self, client, sample_orders):
-        """Test filtering by cancelled status"""
-        response = client.get("/orders?status=cancelled")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert all(order["status"] == "cancelled" for order in data["items"])
-        assert data["total"] == 1
-
-    def test_get_orders_filter_by_min_amount(self, client, sample_orders):
-        """Test filtering by minimum amount"""
-        response = client.get("/orders?min_amount=200")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert all(order["amount"] >= 200 for order in data["items"])
-
-    def test_get_orders_filter_by_max_amount(self, client, sample_orders):
-        """Test filtering by maximum amount"""
-        response = client.get("/orders?max_amount=100")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert all(order["amount"] <= 100 for order in data["items"])
-
-    def test_get_orders_filter_by_amount_range(self, client, sample_orders):
-        """Test filtering by amount range"""
-        response = client.get("/orders?min_amount=50&max_amount=200")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert all(50 <= order["amount"] <= 200 for order in data["items"])
-
-    def test_get_orders_filter_by_start_date(self, client, sample_orders):
-        """Test filtering by start date"""
-        start_date = date.today() - timedelta(days=5)
-        response = client.get(f"/orders?start_date={start_date}")
-        
-        assert response.status_code == 200
-        data = response.json()
-        from datetime import datetime
-        for order in data["items"]:
-            order_date = datetime.strptime(order["order_date"], "%Y-%m-%d").date()
-            assert order_date >= start_date
-
-    def test_get_orders_filter_by_end_date(self, client, sample_orders):
-        """Test filtering by end date"""
-        end_date = date.today() - timedelta(days=10)
-        response = client.get(f"/orders?end_date={end_date}")
-        
-        assert response.status_code == 200
-        data = response.json()
-        from datetime import datetime
-        for order in data["items"]:
-            order_date = datetime.strptime(order["order_date"], "%Y-%m-%d").date()
-            assert order_date <= end_date
-
-    def test_get_orders_filter_by_date_range(self, client, sample_orders):
-        """Test filtering by date range"""
-        start_date = date.today() - timedelta(days=10)
-        end_date = date.today() - timedelta(days=5)
-        response = client.get(f"/orders?start_date={start_date}&end_date={end_date}")
-        
-        assert response.status_code == 200
-        data = response.json()
-        from datetime import datetime
-        for order in data["items"]:
-            order_date = datetime.strptime(order["order_date"], "%Y-%m-%d").date()
-            assert start_date <= order_date <= end_date
-
-    def test_get_orders_combined_filters(self, client, sample_orders):
-        """Test combining multiple filters"""
-        response = client.get("/orders?status=completed&min_amount=200")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert all(
-            order["status"] == "completed" and order["amount"] >= 200
-            for order in data["items"]
-        )
-
-    def test_get_orders_filter_no_results(self, client, sample_orders):
-        """Test filter that returns no results"""
-        response = client.get("/orders?status=pending&min_amount=1000")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert len(data["items"]) == 0
-        assert data["total"] == 0
+        assert isinstance(data, list)
+        assert len(data) == len(sample_orders)
 
     def test_get_orders_empty_database(self, client):
         """Test getting orders from empty database"""
@@ -449,9 +274,8 @@ class TestGetOrders:
         
         assert response.status_code == 200
         data = response.json()
-        assert len(data["items"]) == 0
-        assert data["total"] == 0
-        assert data["page"] == 1
+        assert isinstance(data, list)
+        assert len(data) == 0
 
 
 class TestGetOrderById:
@@ -552,7 +376,6 @@ class TestUpdateOrder:
         assert response.status_code == 200
         data = response.json()
         assert data["amount"] == 2000.00
-        # Other fields should remain unchanged
         assert data["customer_name"] == original["customer_name"]
 
     def test_update_order_not_found(self, client):
@@ -596,13 +419,11 @@ class TestUpdateOrder:
 
     def test_update_order_status_change(self, client, sample_orders):
         """Test updating order status through workflow"""
-        order_id = sample_orders[1]["id"]  # Bob's order (pending)
+        order_id = sample_orders[1]["id"]
         
-        # Pending -> Processing
         response = client.put(f"/orders/{order_id}", json={"status": "processing"})
         assert response.json()["status"] == "processing"
         
-        # Processing -> Completed
         response = client.put(f"/orders/{order_id}", json={"status": "completed"})
         assert response.json()["status"] == "completed"
 
@@ -615,10 +436,8 @@ class TestUpdateOrder:
         
         assert response.status_code == 200
         data = response.json()
-        # Fields should remain unchanged
         assert data["customer_name"] == original["customer_name"]
         assert data["amount"] == original["amount"]
-
 
     def test_update_order_updated_at_changes(self, client, sample_orders):
         """Test that updated_at timestamp changes"""
@@ -626,7 +445,6 @@ class TestUpdateOrder:
         response1 = client.get(f"/orders/{order_id}")
         original_updated_at = response1.json()["updated_at"]
         
-        # Update the order
         client.put(f"/orders/{order_id}", json={"amount": 5000.00})
         
         response2 = client.get(f"/orders/{order_id}")
@@ -645,7 +463,6 @@ class TestDeleteOrder:
         
         assert response.status_code == 204
         
-        # Verify order is deleted
         get_response = client.get(f"/orders/{order_id}")
         assert get_response.status_code == 404
 
@@ -658,13 +475,13 @@ class TestDeleteOrder:
     def test_delete_order_removes_from_list(self, client, sample_orders):
         """Test that deleted order is removed from list"""
         initial_response = client.get("/orders")
-        initial_count = initial_response.json()["total"]
+        initial_count = len(initial_response.json())
         
         order_id = sample_orders[0]["id"]
         client.delete(f"/orders/{order_id}")
         
         after_response = client.get("/orders")
-        after_count = after_response.json()["total"]
+        after_count = len(after_response.json())
         
         assert after_count == initial_count - 1
 
@@ -679,7 +496,6 @@ class TestDeleteOrder:
         assert response1.status_code == 204
         assert response2.status_code == 204
         
-        # Verify both are deleted
         assert client.get(f"/orders/{order_id_1}").status_code == 404
         assert client.get(f"/orders/{order_id_2}").status_code == 404
 
@@ -712,7 +528,6 @@ class TestIntegration:
 
     def test_create_get_update_delete_workflow(self, client):
         """Test complete CRUD workflow"""
-        # Create
         order_data = {
             "customer_name": "Integration Test",
             "product_name": "Test Product",
@@ -724,44 +539,25 @@ class TestIntegration:
         assert create_response.status_code == 201
         order_id = create_response.json()["id"]
         
-        # Get
         get_response = client.get(f"/orders/{order_id}")
         assert get_response.status_code == 200
         assert get_response.json()["customer_name"] == "Integration Test"
         
-        # Update
         update_response = client.put(f"/orders/{order_id}", json={"status": "completed"})
         assert update_response.status_code == 200
         assert update_response.json()["status"] == "completed"
         
-        # Delete
         delete_response = client.delete(f"/orders/{order_id}")
         assert delete_response.status_code == 204
         
-        # Verify deleted
         get_response = client.get(f"/orders/{order_id}")
         assert get_response.status_code == 404
-
-    def test_filter_then_update_workflow(self, client, sample_orders):
-        """Test filtering orders then updating them"""
-        # Get pending orders
-        response = client.get("/orders?status=pending")
-        pending_orders = response.json()["items"]
-        
-        # Update all to processing
-        for order in pending_orders:
-            client.put(f"/orders/{order['id']}", json={"status": "processing"})
-        
-        # Verify all are now processing
-        response = client.get("/orders?status=pending")
-        assert response.json()["total"] == 0
 
     def test_bulk_operations(self, client):
         """Test creating multiple orders and verifying counts"""
         initial_response = client.get("/orders")
-        initial_count = initial_response.json()["total"]
+        initial_count = len(initial_response.json())
         
-        # Create 5 orders
         for i in range(5):
             order_data = {
                 "customer_name": f"Bulk Test {i}",
@@ -773,9 +569,8 @@ class TestIntegration:
             response = client.post("/orders", json=order_data)
             assert response.status_code == 201
         
-        # Verify count increased
         final_response = client.get("/orders")
-        final_count = final_response.json()["total"]
+        final_count = len(final_response.json())
         assert final_count == initial_count + 5
 
 
@@ -799,7 +594,6 @@ class TestHealthAndStartup:
 
         monkeypatch.setattr(main, "init_db", fake_init_db)
 
-        # Creating a TestClient triggers startup events
         from fastapi.testclient import TestClient
         with TestClient(main.app):
             pass
@@ -828,11 +622,11 @@ class TestHealthAndStartup:
 
         def bad_get_db():
             raise RuntimeError("DB connection failed")
-            yield  # pragma: no cover
+            yield
 
         monkeypatch.setattr(main, "get_db", bad_get_db)
 
         from fastapi.testclient import TestClient
         with TestClient(main.app) as client:
             response = client.get("/orders")
-            assert response.status_code in [200, 500] 
+            assert response.status_code in [200, 500]
