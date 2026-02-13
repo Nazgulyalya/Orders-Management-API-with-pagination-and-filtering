@@ -5,7 +5,7 @@ from datetime import date
 
 from .database import engine, get_db, init_db
 from .models import Base, Order, OrderStatus
-from .schemas import OrderCreate, OrderResponse, OrderUpdate
+from .schemas import OrderCreate, OrderResponse, OrderUpdate, OrderListResponse
 
 
 # Create FastAPI app
@@ -49,17 +49,65 @@ def create_order(
     return db_order
 
 
-@app.get("/orders", response_model=List[OrderResponse])
+@app.get("/orders", response_model=OrderListResponse)
 def get_orders(
+    page: int = Query(1, ge=1, description="Page number (starts at 1)"),
+    limit: int = Query(10, ge=1, le=100, description="Number of items per page (max 100)"),
+    status: Optional[OrderStatus] = Query(None, description="Filter by order status"),
+    min_amount: Optional[float] = Query(None, ge=0, description="Minimum order amount"),
+    max_amount: Optional[float] = Query(None, ge=0, description="Maximum order amount"),
+    start_date: Optional[date] = Query(None, description="Filter orders from this date (inclusive)"),
+    end_date: Optional[date] = Query(None, description="Filter orders until this date (inclusive)"),
     db: Session = Depends(get_db)
 ):
     """
-    Get all orders.
+    Get orders with pagination and filtering.
     
-    Returns a list of all orders in the database.
+    - **page**: Page number (default: 1, minimum: 1)
+    - **limit**: Number of items per page (default: 10, minimum: 1, maximum: 100)
+    - **status**: Filter by order status (pending/processing/completed/cancelled)
+    - **min_amount**: Filter orders with amount >= min_amount
+    - **max_amount**: Filter orders with amount <= max_amount
+    - **start_date**: Filter orders from this date (inclusive)
+    - **end_date**: Filter orders until this date (inclusive)
+    
+    Returns a paginated list of orders with metadata (items, total, page, limit).
     """
-    orders = db.query(Order).all()
-    return orders
+    # Calculate offset for pagination
+    offset = (page - 1) * limit
+    
+    # Start with base query
+    query = db.query(Order)
+    
+    # Apply filters
+    if status is not None:
+        query = query.filter(Order.status == status)
+    
+    if min_amount is not None:
+        query = query.filter(Order.amount >= min_amount)
+    
+    if max_amount is not None:
+        query = query.filter(Order.amount <= max_amount)
+    
+    if start_date is not None:
+        query = query.filter(Order.order_date >= start_date)
+    
+    if end_date is not None:
+        query = query.filter(Order.order_date <= end_date)
+    
+    # Get total count before pagination
+    total = query.count()
+    
+    # Apply pagination and get results
+    orders = query.offset(offset).limit(limit).all()
+    
+    # Return paginated response with metadata
+    return OrderListResponse(
+        items=orders,
+        total=total,
+        page=page,
+        limit=limit
+    )
 
 
 @app.get("/orders/{id}", response_model=OrderResponse)
