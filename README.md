@@ -83,8 +83,172 @@ uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
 	- Response: `201 Created` and the created order object with `id`, `created_at`, `updated_at`.
 
 - **List Orders**: `GET /orders`
-	- Query params: `page` (default 1), `limit` (default 10), `status`, `min_amount`, `max_amount`, `start_date`, `end_date`.
-	- Response: paginated list `{ "items": [...], "total": X, "page": Y, "limit": Z }`.
+	- Query params: `page` (default 1), `limit` (default 10, max 100), `status`, `min_amount`, `max_amount`, `start_date`, `end_date`.
+	- Response: paginated list with metadata `{ "items": [...], "total": X, "page": Y, "limit": Z }`.
+	
+	**Query Parameters:**
+	- `page` (int, optional): Page number (default: 1, minimum: 1)
+	- `limit` (int, optional): Number of items per page (default: 10, minimum: 1, maximum: 100)
+	- `status` (string, optional): Filter by order status (`pending`, `processing`, `completed`, `cancelled`)
+	- `min_amount` (float, optional): Filter orders with amount >= min_amount (minimum: 0)
+	- `max_amount` (float, optional): Filter orders with amount <= max_amount (minimum: 0)
+	- `start_date` (date, optional): Filter orders from this date (inclusive, format: YYYY-MM-DD)
+	- `end_date` (date, optional): Filter orders until this date (inclusive, format: YYYY-MM-DD)
+	
+	**Response Format:**
+	```json
+	{
+		"items": [
+			{
+				"id": 1,
+				"customer_name": "John Doe",
+				"product_name": "Widget",
+				"amount": 199.99,
+				"status": "pending",
+				"order_date": "2026-02-09",
+				"created_at": "2026-02-09T10:00:00",
+				"updated_at": "2026-02-09T10:00:00"
+			}
+		],
+		"total": 50,
+		"page": 1,
+		"limit": 10
+	}
+	```
+	
+	**Examples:**
+	
+	1. **Default Pagination** (page=1, limit=10):
+	```bash
+	GET /orders
+	```
+	Response:
+	```json
+	{
+		"items": [...],  // First 10 orders
+		"total": 50,
+		"page": 1,
+		"limit": 10
+	}
+	```
+	
+	2. **Custom Page and Limit**:
+	```bash
+	GET /orders?page=2&limit=5
+	```
+	Response:
+	```json
+	{
+		"items": [...],  // Orders 6-10
+		"total": 50,
+		"page": 2,
+		"limit": 5
+	}
+	```
+	
+	3. **Filter by Status**:
+	```bash
+	GET /orders?status=completed
+	```
+	Response:
+	```json
+	{
+		"items": [
+			{
+				"id": 1,
+				"customer_name": "Alice Johnson",
+				"product_name": "Laptop",
+				"amount": 1500.00,
+				"status": "completed",
+				"order_date": "2026-02-13",
+				"created_at": "2026-02-13T10:00:00",
+				"updated_at": "2026-02-13T10:00:00"
+			}
+		],
+		"total": 15,  // Total completed orders
+		"page": 1,
+		"limit": 10
+	}
+	```
+	
+	4. **Filter by Amount Range**:
+	```bash
+	GET /orders?min_amount=100&max_amount=500
+	```
+	Response:
+	```json
+	{
+		"items": [
+			{
+				"id": 3,
+				"customer_name": "Charlie Brown",
+				"product_name": "Keyboard",
+				"amount": 150.00,
+				"status": "processing",
+				"order_date": "2026-02-12",
+				"created_at": "2026-02-12T10:00:00",
+				"updated_at": "2026-02-12T10:00:00"
+			}
+		],
+		"total": 8,  // Orders with amount between 100 and 500
+		"page": 1,
+		"limit": 10
+	}
+	```
+	
+	5. **Filter by Date Range**:
+	```bash
+	GET /orders?start_date=2026-02-10&end_date=2026-02-13
+	```
+	Response:
+	```json
+	{
+		"items": [
+			{
+				"id": 1,
+				"customer_name": "Alice Johnson",
+				"product_name": "Laptop",
+				"amount": 1500.00,
+				"status": "completed",
+				"order_date": "2026-02-13",
+				"created_at": "2026-02-13T10:00:00",
+				"updated_at": "2026-02-13T10:00:00"
+			}
+		],
+		"total": 12,  // Orders placed between Feb 10-13
+		"page": 1,
+		"limit": 10
+	}
+	```
+	
+	6. **Combined Filters** (status + amount + pagination):
+	```bash
+	GET /orders?status=completed&min_amount=300&page=1&limit=5
+	```
+	Response:
+	```json
+	{
+		"items": [
+			{
+				"id": 1,
+				"customer_name": "Alice Johnson",
+				"product_name": "Laptop",
+				"amount": 1500.00,
+				"status": "completed",
+				"order_date": "2026-02-13",
+				"created_at": "2026-02-13T10:00:00",
+				"updated_at": "2026-02-13T10:00:00"
+			}
+		],
+		"total": 7,  // Completed orders with amount >= 300
+		"page": 1,
+		"limit": 5
+	}
+	```
+	
+	**Error Responses:**
+	- `422 Unprocessable Entity`: Invalid query parameters (e.g., `page=0`, `limit=101`, `limit=0`)
+	- `200 OK` with empty `items`: Valid request but no matching results
 
 - **Get Order by ID**: `GET /orders/{id}`
 	- Response: `200 OK` with single order, or `404 Not Found` if missing.
