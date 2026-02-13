@@ -38,3 +38,14 @@ class OrderResponse(OrderBase):
 
     class Config:
         from_attributes = True
+
+
+class OrderListResponse(BaseModel):
+    """Schema for paginated order list responses"""
+    items: List[OrderResponse]
+    total: int
+    page: int
+    limit: int
+
+    class Config:
+        from_attributes = True
